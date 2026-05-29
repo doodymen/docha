@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firemní docházka 2026 (Demo)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="login-modal" class="modal">
+        <div class="modal-content" style="text-align: center; width: 350px;">
+            <h2>Vítejte v Docházce</h2>
+            <p style="margin: 10px 0 20px; color: #6b7280; font-size: 0.9rem;">Vyberte své (fiktivní) jméno pro přihlášení.</p>
+            <select id="login-select" style="width: 100%; padding: 10px; margin-bottom: 20px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 1rem;">
+                </select>
+            <button id="btn-login" class="btn btn-primary" style="width: 100%; padding: 10px; font-size: 1rem;">Přihlásit se</button>
+        </div>
+    </div>
+
+    <header>
+        <div class="header-left">
+            <h1>Docházka 2026</h1>
+            <div class="user-selector">
+                <span>👤 <strong id="logged-user-name">...</strong></span>
+                <button id="btn-logout" class="btn btn-outline" style="margin-left: 5px; padding: 2px 6px; font-size: 0.75rem;">Odhlásit</button>
+            </div>
+            <div class="user-selector hidden" id="calendar-selector-container">
+                <label for="calendar-select">📅 Kalendář:</label>
+                <select id="calendar-select"></select>
+            </div>
+            <div class="month-navigation">
+                <button id="btn-prev-month" class="btn-nav">◀</button>
+                <select id="month-select" class="nav-select"></select>
+                <button id="btn-next-month" class="btn-nav">▶</button>
+            </div>
+        </div>
+        <div class="header-actions" style="display:flex; gap:10px;">
+            <button id="btn-open-requests" class="btn-primary hidden" style="padding: 8px 16px; border:none; border-radius:6px; cursor:pointer; background:#f59e0b;">📥 Žádosti (0)</button>
+            <button id="btn-open-stats" class="btn-primary hidden" style="padding: 8px 16px; border:none; border-radius:6px; cursor:pointer;">📊 Statistiky</button>
+            <button id="btn-export-pdf" class="btn-primary" style="padding: 8px 16px; border:none; border-radius:6px; cursor:pointer; background:#dc2626;">📄 Export do PDF</button>
+        </div>
+    </header>
+
+    <main class="calendar-container" id="pdf-container">
+        <div id="calendar-grid"></div>
+
+        <div id="export-stats-section" style="display: none; margin-top: 30px; background: white; padding: 20px; border-radius: 8px; border: 1px solid #e0e0e0;">
+            <h3 style="margin-bottom: 15px; text-align: center; color: #374151;">Celkový přehled absencí a odpracovaných hodin</h3>
+            <table class="stats-table">
+                <thead><tr><th>Zaměstnanec</th><th>Odpracováno</th><th>Dny absence</th></tr></thead>
+                <tbody id="export-stats-body"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <div id="modal" class="modal hidden">
+        <div class="modal-content" style="width: 420px;">
+            <form id="absence-form">
+                <div class="date-range">
+                    <div class="date-input-group"><label>Od:</label><input type="date" id="date-from" required readonly></div>
+                    <div class="date-input-group"><label>Do (volitelné):</label><input type="date" id="date-to"></div>
+                </div>
+
+                <div class="modal-tabs">
+                    <div class="modal-tab active" id="tab-btn-work">Výkaz práce</div>
+                    <div class="modal-tab" id="tab-btn-absence">Omluvenka</div>
+                </div>
+
+                <div id="tab-content-work">
+                    <div style="text-align: center; margin-bottom: 15px;"><button type="button" id="btn-quick-eight" class="btn btn-primary" style="background: #2563eb; font-size: 0.85rem; padding: 6px 12px; width: 100%;">⚡ Příchod v 08:00</button></div>
+                    <div style="background: #f9fafb; padding: 12px; border-radius: 8px; border: 1px solid #e5e7eb; margin-bottom: 15px;">
+                        <div style="display: flex; gap: 10px; justify-content: center; align-items: center; margin-bottom: 12px;">
+                            <div class="date-input-group" style="width: 45%;"><label>Příchod:</label><input type="time" id="work-start" class="time-input" style="width: 100%;"></div>
+                            <div class="date-input-group" style="width: 45%;" id="work-end-container"><label>Odchod:</label><input type="time" id="work-end" class="time-input" style="width: 100%;"></div>
+                        </div>
+                        <div style="display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 10px;">
+                            <input type="checkbox" id="chk-auto-eight" checked style="width: 18px; height: 18px; cursor: pointer;">
+                            <label for="chk-auto-eight" style="font-weight: 600; color: #374151; cursor: pointer; user-select: none;">Automaticky 8h směna (vč. pauzy)</label>
+                        </div>
+                    </div>
+                    <div style="text-align: center; margin-bottom: 5px;"><span id="work-total" style="font-weight:bold; color:#166534; font-size:1.1rem; display:block; margin-bottom:8px;">0 hod</span><button type="button" id="btn-clear-work" class="btn btn-outline" style="font-size:0.75rem; padding: 4px 8px;">Vymazat čas práce</button></div>
+                </div>
+
+                <div id="tab-content-absence" class="hidden">
+                    <div id="approval-status" class="status-badge hidden">Stav: <strong id="status-text">Nový záznam</strong></div>
+                    <div id="overlap-warning" class="hidden" style="background: #fee2e2; color: #991b1b; padding: 10px; border-radius: 6px; font-size: 0.85rem; margin-bottom: 15px; text-align: center; border: 1px solid #f87171;">⚠️ <strong>Čas se překrývá!</strong><br>Upravte časy nebo odstraňte výkaz práce.</div>
+                    <div style="display: flex; gap: 5px; margin-bottom: 15px;">
+                        <button type="button" id="btn-abs-fullday" class="btn btn-outline" style="flex:1; font-size:0.8rem; padding:6px;">Celý den</button>
+                        <button type="button" id="btn-abs-morning" class="btn btn-outline" style="flex:1; font-size:0.8rem; padding:6px;">Dopoledne</button>
+                        <button type="button" id="btn-abs-afternoon" class="btn btn-outline" style="flex:1; font-size:0.8rem; padding:6px;">Odpoledne</button>
+                    </div>
+                    <div class="custom-slider-container">
+                        <div class="custom-slider-track" id="slider-track"><div class="custom-slider-fill" id="slider-fill"></div><div class="custom-slider-thumb" id="thumb-left"></div><div class="custom-slider-thumb" id="thumb-right"></div></div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: #6b7280; margin-top: 5px; padding: 0 5px;"><span>08:00</span><span>12:15</span><span>16:30</span></div>
+                    </div>
+                    <div style="display: flex; gap: 10px; justify-content: center; align-items: center; margin-bottom: 15px; background: #fff1f2; padding: 10px; border-radius: 8px; border: 1px solid #fecdd3;">
+                        <div class="date-input-group" style="width: 45%;"><label style="color:#be123c;">Od:</label><input type="time" id="abs-start" class="time-input" style="width: 100%; border-color:#fda4af;"></div>
+                        <div class="date-input-group" style="width: 45%;"><label style="color:#be123c;">Do:</label><input type="time" id="abs-end" class="time-input" style="width: 100%; border-color:#fda4af;"></div>
+                    </div>
+                    <div style="text-align: center; margin-bottom: 5px;"><span id="abs-total" style="font-weight:bold; color:#be123c; font-size:1.1rem;">0 hod</span><button type="button" id="btn-clear-abs" class="btn btn-outline" style="font-size:0.75rem; margin-left:10px; padding: 4px 8px;">Vymazat</button></div>
+                </div>
+                <hr>
+                <div class="modal-actions">
+                    <button type="button" id="btn-cancel" class="btn">Zrušit</button>
+                    <button type="button" id="btn-approve" class="btn btn-success hidden">✅ Schválit</button>
+                    <button type="button" id="btn-save" class="btn btn-primary">Uložit vše</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="stats-modal" class="modal hidden"><div class="modal-content" style="width: 550px; max-height: 90vh; overflow-y: auto;"><h3 style="margin-bottom: 20px; color: #374151;">Firemní Statistiky (Rok 2026)</h3><table class="stats-table"><thead><tr><th>Zaměstnanec</th><th>Odpracováno</th><th>Dny absence</th></tr></thead><tbody id="stats-total-body"></tbody></table><div class="modal-actions" style="justify-content: flex-end; margin-top: 20px;"><button type="button" id="btn-close-stats" class="btn">Zavřít</button></div></div></div>
+    <div id="requests-modal" class="modal hidden"><div class="modal-content" style="width: 650px; max-height: 90vh; overflow-y: auto;"><h3 style="margin-bottom: 20px;">Žádosti ke schválení</h3><div id="requests-container"></div><div class="modal-actions" style="justify-content: flex-end; margin-top: 20px;"><button type="button" id="btn-close-requests" class="btn">Zavřít</button></div></div></div>
+
+    <script src="script.js"></script>
+</body>
+</html>
